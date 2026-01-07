@@ -31,11 +31,12 @@ void app_scene_sniffer_on_enter(void* context) {
         text_box_set_focus(app->textBox, TextBoxFocusStart);
         furi_string_cat_printf(app->text, "MODBUS APP\n");
         furi_string_cat_printf(app->text, "BY: ROBERTO ARELLANO\n");
+        furi_string_cat_printf(app->text, "FEATURE SET ENHANCED BY DANBAIGO\n");
         furi_string_cat_printf(app->text, "ELECTRONIC CATS\n");
         furi_string_cat_printf(
             app->text,
             "https://github.com/ElectronicCats/"
-            "flipper-rs485modbus/tree/main/ModbusApp/Test1");
+            "flipper-rs485modbus/tree/main/ModbusApp");
     }
     view_dispatcher_switch_to_view(app->viewDispatcher, TextBox_View);
     text_box_set_text(app->textBox, furi_string_get_cstr(app->text));
