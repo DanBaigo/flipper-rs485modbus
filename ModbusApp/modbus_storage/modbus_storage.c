@@ -1,7 +1,7 @@
 #include "modbus_storage.h"
 
 DecodeConfig g_decode_config = {
-    .mode = DisplayU16,
+    .mode = DisplayUI16,
     .base = NumberBaseDecimal,
     .swap_words = false,
 };

@@ -3,11 +3,13 @@
 #include <stdbool.h>
 
 typedef enum {
-    DisplayU16,
-    DisplayI16,
-    DisplayU32,
-    DisplayI32,
-    DisplayFloat
+    DisplayUI16,
+    DisplaySI16,
+    DisplayUI32,
+    DisplaySI32,
+    DisplayFloat,
+    DisplayHex16,
+    DisplayHex32,
 } DisplayMode;
 
 typedef enum {

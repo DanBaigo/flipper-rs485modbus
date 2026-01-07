@@ -23,7 +23,6 @@ const char* dataWidthValues[] = {"7", "8", "9"};
 const char* stopBitsValues[] = {"0.5", "1", "1.5", "2"};
 const char* parityValues[] = {"None", "Even", "Odd"};
 const char* saveLOGValues[] = {"OFF", "ON"};
-const char* outputFormatValues[] = {"Default", "HEX"};
 const char* functionNames[] = {
     "Read Coils(01)",
     "Read Discrete Inputs(02)",
@@ -70,7 +69,6 @@ Config* Config_Alloc() {
     config->stopBits = 1;
     config->parity = 0;
     config->timeout = 10;
-    config->hexOutput = false;
     config->saveLOG = false;
     return config;
 }

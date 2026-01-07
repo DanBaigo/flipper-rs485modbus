@@ -27,7 +27,6 @@
 #define STOPBITS_VALUES      4
 #define PARITY_VALUES        3
 #define TIMEOUT_VALUES       255
-#define DIGITALFORMAT_VALUES 2
 #define ANALOGFORMAT_VALUES  2
 #define SAVE_LOG_VALUES      2
 
@@ -72,7 +71,6 @@ typedef struct {
     uint8_t stopBits;
     uint8_t parity;
     uint8_t timeout;
-    bool hexOutput;
     bool saveLOG;
 } Config;
 
@@ -129,7 +127,10 @@ typedef enum {
     StopBits_Option,
     Parity_Option,
     TimeOut_Option,
-    OutputFormat_Option,
+
+    DecodeMode_Option,
+    DecodeEndian_Option,
+
     SaveLOG_Option
 } Settings_Options;
 

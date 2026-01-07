@@ -19,28 +19,20 @@ void modbus_decode(
 
     switch(cfg->mode) {
 
-    case DisplayU16:
-        cfg->base == NumberBaseHex
-            ? snprintf(out, out_len, "0x%04X", reg_hi)
-            : snprintf(out, out_len, "%u", reg_hi);
+    case DisplayUI16:
+        snprintf(out, out_len, "%u", reg_hi);
         break;
 
-    case DisplayI16:
-        cfg->base == NumberBaseHex
-            ? snprintf(out, out_len, "0x%04X", reg_hi)
-            : snprintf(out, out_len, "%d", (int16_t)reg_hi);
+    case DisplaySI16:
+        snprintf(out, out_len, "%d", (int16_t)reg_hi);
         break;
 
-    case DisplayU32:
-        cfg->base == NumberBaseHex
-            ? snprintf(out, out_len, "0x%08lX", raw)
-            : snprintf(out, out_len, "%lu", raw);
+    case DisplayUI32:
+        snprintf(out, out_len, "%lu", (unsigned long)raw);
         break;
 
-    case DisplayI32:
-        cfg->base == NumberBaseHex
-            ? snprintf(out, out_len, "0x%08lX", raw)
-            : snprintf(out, out_len, "%ld", (int32_t)raw);
+    case DisplaySI32:
+        snprintf(out, out_len, "%ld", (int32_t)raw);
         break;
 
     case DisplayFloat: {
@@ -49,5 +41,14 @@ void modbus_decode(
         snprintf(out, out_len, "%.6g", (double)f);
         break;
     }
+
+    case DisplayHex16:
+        snprintf(out, out_len, "0x%04X", reg_hi);
+        break;
+
+    case DisplayHex32:
+        snprintf(out, out_len, "0x%08lX", (unsigned long)raw);
+        break;
     }
 }
+

@@ -24,23 +24,26 @@ uint16_t getCRC(uint8_t* buf, uint8_t len) {
 
 static void discreteValuesParser(void* context, uint8_t* buff, size_t len, FuriString* data) {
     App* app = context;
+    UNUSED(app);
+
     uint8_t value = 0;
     uint8_t offset = 0;
+
     while(len) {
         memcpy(&value, buff + offset, 1);
         offset++;
-        if(!app->uart->cfg->hexOutput) {
-            furi_string_cat_printf(data, "\n-Byte%d: \n->", offset);
-            for(int i = 0; i < 8; i++)
-                furi_string_cat_printf(
-                    data,
-                    "%s%s",
-                    value >> i & 0x01 ? "ON" : "OFF",
-                    i == 3 ? "\n->" :
-                    i == 7 ? "" :
-                             ",");
-        } else
-            furi_string_cat_printf(data, "\n->Byte%d: 0x%02X", offset, value);
+
+        furi_string_cat_printf(data, "\n-Byte%d:\n->", offset);
+        for(int i = 0; i < 8; i++) {
+            furi_string_cat_printf(
+                data,
+                "%s%s",
+                (value >> i) & 0x01 ? "ON" : "OFF",
+                i == 3 ? "\n->" :
+                i == 7 ? "" :
+                         ",");
+        }
+
         len--;
     }
 }
@@ -51,118 +54,131 @@ static void analogValuesParser(void* context, uint8_t* buff, size_t len, FuriStr
     UNUSED(app);
 
     while(offset < len) {
-    uint16_t reg_hi = 0;
-    uint16_t reg_lo = 0;
+        uint16_t reg_hi = 0;
+        uint16_t reg_lo = 0;
 
-    /* MSB */
-    if(offset + 1 < len) {
-        memcpy(((uint8_t*)&reg_hi) + 1, buff + offset, 1);
-        memcpy((uint8_t*)&reg_hi, buff + offset + 1, 1);
+        /* MSB */
+        if(offset + 1 < len) {
+            memcpy(((uint8_t*)&reg_hi) + 1, buff + offset, 1);
+            memcpy((uint8_t*)&reg_hi, buff + offset + 1, 1);
+        }
+
+        /* LSB (only if 32-bit / float mode) */
+        if(g_decode_config.mode != DisplayUI16 &&
+           g_decode_config.mode != DisplaySI16 &&
+           offset + 3 < len) {
+            memcpy(((uint8_t*)&reg_lo) + 1, buff + offset + 2, 1);
+            memcpy((uint8_t*)&reg_lo, buff + offset + 3, 1);
+        }
+
+        char decoded[32];
+        modbus_decode(
+            reg_hi,
+            reg_lo,
+            &g_decode_config,
+            decoded,
+            sizeof(decoded)
+        );
+
+        furi_string_cat_printf(
+            data,
+            "\n->Reg%d: %s",
+            offset / 2,
+            decoded
+        );
+
+        /* Advance offset */
+        if(g_decode_config.mode == DisplayUI16 ||
+           g_decode_config.mode == DisplaySI16) {
+            offset += 2;
+        } else {
+            offset += 4;
+        }
     }
-
-    /* LSB (only if 32-bit / float mode) */
-    if(g_decode_config.mode != DisplayU16 &&
-       g_decode_config.mode != DisplayI16 &&
-       offset + 3 < len) {
-        memcpy(((uint8_t*)&reg_lo) + 1, buff + offset + 2, 1);
-        memcpy((uint8_t*)&reg_lo, buff + offset + 3, 1);
-    }
-
-    char decoded[32];
-    modbus_decode(
-        reg_hi,
-        reg_lo,
-        &g_decode_config,
-        decoded,
-        sizeof(decoded)
-    );
-
-    furi_string_cat_printf(
-        data,
-        "\n->Reg%d: %s",
-        offset / 2,
-        decoded
-    );
-
-    /* Advance offset */
-    if(g_decode_config.mode == DisplayU16 ||
-       g_decode_config.mode == DisplayI16) {
-        offset += 2;
-    } else {
-        offset += 4;
-    }
-}
 }
 static void pduParser(void* context, bool slave, uint8_t* buf, size_t len, FuriString* data) {
     App* app = context;
     size_t offset = 2;
+
     uint16_t address = 0;
     uint16_t qty = 0;
     uint16_t bCount = 0;
     uint16_t value = 0;
     UNUSED(len);
+
     furi_string_cat_printf(
         data, "\n%s", functionNames[FUNCTION <= 6 ? FUNCTION - 1 : FUNCTION - 9]);
-    furi_string_cat_printf(
-        data, app->uart->cfg->hexOutput ? "\nPeripheral: 0x%02X" : "\nPeripheral: %d", SLAVE);
+    furi_string_cat_printf(data, "\nPeripheral: 0x%02X", SLAVE);
+
+    /* Read bCount in responses for read functions (01..04), otherwise read address */
     memcpy(
-        slave && FUNCTION <= 4 ? &bCount : &address, buf + offset, slave && FUNCTION <= 4 ? 1 : 2);
+        slave && FUNCTION <= 4 ? &bCount : &address,
+        buf + offset,
+        slave && FUNCTION <= 4 ? 1 : 2);
 
     offset += slave && FUNCTION <= 4 ? 1 : 2;
-    address = address >> 8 | address << 8;
-    if(app->uart->cfg->hexOutput)
-        furi_string_cat_printf(
-            data,
-            slave && FUNCTION <= 4 ? "\nbCount: 0x%02X" : "\nAddress: 0x%04X",
-            slave && FUNCTION <= 4 ? bCount : address);
-    else
-        furi_string_cat_printf(
-            data,
-            slave && FUNCTION <= 4 ? "\nbCount: %d" : "\nAddress: %d",
-            slave && FUNCTION <= 4 ? bCount : address);
 
+    /* address is 2 bytes big-endian when present */
+    if(!(slave && FUNCTION <= 4)) {
+        address = (address >> 8) | (address << 8);
+        furi_string_cat_printf(data, "\nAddress: 0x%04X", address);
+    } else {
+        furi_string_cat_printf(data, "\nbCount: 0x%02X", (uint8_t)bCount);
+    }
+
+    /* Qty present in requests for read funcs (01..04) and multi-write (0F/10) */
     if(FUNCTION >= 0x0F || (!slave && FUNCTION <= 0x04)) {
         memcpy(&qty, buf + offset, 2);
         offset += 2;
-        qty = qty >> 8 | qty << 8;
-        furi_string_cat_printf(
-            data, app->uart->cfg->hexOutput ? "\nQty: 0x%04X" : "\nQty: %d", qty);
-    } else if(FUNCTION >= 0x05) {
+        qty = (qty >> 8) | (qty << 8);
+        furi_string_cat_printf(data, "\nQty: 0x%04X", qty);
+    }
+    /* Value present in single-write (05/06) */
+    else if(FUNCTION >= 0x05) {
         memcpy(&value, buf + offset, 2);
         offset += 2;
-        value = value >> 8 | value << 8;
-        if(FUNCTION == 0x05)
-            furi_string_cat_printf(data, "\nValue: %s", buf[4] ? "ON" : "OFF");
-        else
-            furi_string_cat_printf(
-                data, app->uart->cfg->hexOutput ? "\nValue: 0x%04X" : "\nValue: %d", value);
-    } else if(FUNCTION <= 0x02)
-        discreteValuesParser(app, buf + offset, bCount, data);
-    else
-        analogValuesParser(app, buf + offset, bCount, data);
+        value = (value >> 8) | (value << 8);
 
+        if(FUNCTION == 0x05) {
+            furi_string_cat_printf(data, "\nValue: %s", buf[4] ? "ON" : "OFF");
+        } else {
+            furi_string_cat_printf(data, "\nValue: 0x%04X", value);
+        }
+    }
+
+    /* Parse payload for read responses (01..04) */
+    if(FUNCTION <= 0x02 && slave) {
+        discreteValuesParser(app, buf + offset, bCount, data);
+    } else if(FUNCTION <= 0x04 && slave) {
+        analogValuesParser(app, buf + offset, bCount, data);
+    }
+
+    /* Parse payload for multi-write requests (0F/10) */
     if(FUNCTION >= 0x0F && !slave) {
         memcpy(&bCount, buf + offset, 1);
         offset++;
-        furi_string_cat_printf(
-            data, app->uart->cfg->hexOutput ? "\nbCount: 0x%02X" : "\nbCount: %d", bCount);
-        if(FUNCTION == 0x0F)
+        furi_string_cat_printf(data, "\nbCount: 0x%02X", (uint8_t)bCount);
+
+        if(FUNCTION == 0x0F) {
             discreteValuesParser(app, buf + offset, bCount, data);
-        else
+        } else {
             analogValuesParser(app, buf + offset, bCount, data);
+        }
     }
-    furi_string_cat_printf(data, "\nCRC: 0x%02X", CRCL | CRCH << 8);
-}
-static void ErrParser(uint8_t* buf, size_t len, FuriString* data) {
-    furi_string_cat_printf(
-        data, "\nException code (%02X):\n%s\n", FUNCTION, exceptionCodes[EXCEPTION]);
-    for(size_t i = 0; i < len; i++)
-        furi_string_cat_printf(data, "%02X", buf[i]);
+    furi_string_cat_printf(data, "\nCRC: 0x%04X", (uint16_t)(CRCL | (CRCH << 8)));
 }
 static void ModbusParser(uint8_t* buf, size_t len, App* app, FuriString* data) {
     if(FUNCTION > 0x80) {
-        ErrParser(buf, len, data);
-    } else if((FUNCTION > 0x06 && FUNCTION < 0x0F) || FUNCTION > 0x10) {
+        furi_string_cat_printf(
+            data,
+            "\nException code (%02X)",
+            FUNCTION
+        );
+        for(size_t i = 0; i < len; i++) {
+            furi_string_cat_printf(data, "%02X", buf[i]);
+        }
+}
+ else if((FUNCTION > 0x06 && FUNCTION < 0x0F) || FUNCTION > 0x10) {
         furi_string_cat_printf(data, "\nUNSUPPORTED!!!\nFUNCTION(0x%02X)\n", FUNCTION);
         for(size_t i = 0; i < len; i++)
             furi_string_cat_printf(data, "%02X", buf[i]);
@@ -170,20 +186,16 @@ static void ModbusParser(uint8_t* buf, size_t len, App* app, FuriString* data) {
         furi_string_cat_str(data, "\nLength-Type MissMatch!!!\n");
         for(size_t i = 0; i < len; i++)
             furi_string_cat_printf(data, "%02X", buf[i]);
-        furi_string_cat_printf(
-            data,
-            "\nCheck Reponse TimeOut!!!\nCurrent: %dms",
-            app->uart->cfg->timeout * TIMEOUT_SCALER);
     } else {
         if(!app->modbus->slave) {
-            for(size_t i = 0; i < len; i++)
-                app->msgBuf[i] = buf[i];
+            memcpy(app->msgBuf, buf, len);
             writeRingBuffer(app->ringBuffer, buf, len);
             app->msgLen = len;
         }
         pduParser(app, app->modbus->slave, buf, len, data);
     }
 }
+
 void handle_rx_data_cb(uint8_t* buf, size_t len, void* context) {
     furi_assert(context);
     App* app = context;
