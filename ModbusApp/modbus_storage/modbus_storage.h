@@ -4,6 +4,10 @@
 
 #include "../Modbus.h"
 
+#include "modbus_decode/modbus_decode.h"
+
+extern DecodeConfig g_decode_config;
+
 char* sequential_file_resolve_path(
     Storage* storage,
     const char* dir,

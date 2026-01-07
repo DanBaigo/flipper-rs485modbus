@@ -1,5 +1,11 @@
 #include "modbus_storage.h"
 
+DecodeConfig g_decode_config = {
+    .mode = DisplayU16,
+    .base = NumberBaseDecimal,
+    .swap_words = false,
+};
+
 char* sequential_file_resolve_path(
     Storage* storage,
     const char* dir,

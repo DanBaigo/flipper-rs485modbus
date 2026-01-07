@@ -2,6 +2,8 @@
 
 #include "../Modbus.h"
 #include "../modbus_ring_buffer/modbus_ring_buffer.h"
+#include "../modbus_decode/modbus_decode.h"
+#include "../modbus_storage/modbus_storage.h"
 
 uint16_t getCRC(uint8_t* buf, uint8_t len) {
     uint16_t crc = 0xFFFF;
@@ -45,28 +47,52 @@ static void discreteValuesParser(void* context, uint8_t* buff, size_t len, FuriS
 
 static void analogValuesParser(void* context, uint8_t* buff, size_t len, FuriString* data) {
     App* app = context;
-    uint16_t value = 0;
     size_t offset = 0;
+    UNUSED(app);
 
     while(offset < len) {
-        value = 0;
-        if(offset + 1 < len) {
-            memcpy(((uint8_t*)&value) + 1, buff + offset, sizeof(uint8_t));
-            memcpy((uint8_t*)&value, buff + offset + 1, sizeof(uint8_t));
-        } else if(offset < len) {
-            memcpy(((uint8_t*)&value) + 1, buff + offset, sizeof(uint8_t));
-        }
+    uint16_t reg_hi = 0;
+    uint16_t reg_lo = 0;
 
-        furi_string_cat_printf(
-            data,
-            app->uart->cfg->hexOutput ? "\n->Reg%d: 0x%04X" : "\n->Reg%d: %d",
-            offset / 2,
-            value);
+    /* MSB */
+    if(offset + 1 < len) {
+        memcpy(((uint8_t*)&reg_hi) + 1, buff + offset, 1);
+        memcpy((uint8_t*)&reg_hi, buff + offset + 1, 1);
+    }
 
+    /* LSB (only if 32-bit / float mode) */
+    if(g_decode_config.mode != DisplayU16 &&
+       g_decode_config.mode != DisplayI16 &&
+       offset + 3 < len) {
+        memcpy(((uint8_t*)&reg_lo) + 1, buff + offset + 2, 1);
+        memcpy((uint8_t*)&reg_lo, buff + offset + 3, 1);
+    }
+
+    char decoded[32];
+    modbus_decode(
+        reg_hi,
+        reg_lo,
+        &g_decode_config,
+        decoded,
+        sizeof(decoded)
+    );
+
+    furi_string_cat_printf(
+        data,
+        "\n->Reg%d: %s",
+        offset / 2,
+        decoded
+    );
+
+    /* Advance offset */
+    if(g_decode_config.mode == DisplayU16 ||
+       g_decode_config.mode == DisplayI16) {
         offset += 2;
+    } else {
+        offset += 4;
     }
 }
-
+}
 static void pduParser(void* context, bool slave, uint8_t* buf, size_t len, FuriString* data) {
     App* app = context;
     size_t offset = 2;
