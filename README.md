@@ -16,7 +16,7 @@
 </a>
 </p>
 
-A Flipper plugin with helpful Modbus RTU features, you will be able to read and write data into a Mobus RTU network.
+A Flipper plugin with helpful Modbus RTU features, you will be able to read and write data into a Modbus RTU network.
 Requires the Electronic Cats Flipper Addon "Modbus".
 
 Please visit the wiki for detailed information on how to use the app.
@@ -24,7 +24,10 @@ Please visit the wiki for detailed information on how to use the app.
 ## Features
   * Reads and displays data sniffed from the BUS
   * Customizable Uart Parameters
-  * Hexadecimal or Normal data output format selector
+  * Read values as 16/32 bit integers (unsigned/signed).
+  * Read values as 32 bit float (IEEE 754 standard).
+  * Read values as raw 16 / 32 bit hexidecimal.
+  * Ability to switch between big endian / little endian switching the most significant / least significant bit and reconstructing the register value
   * Exports sniffing sesions in LOG files to the SD card
   * Packet injection as Master
   * Saves the recent packet structures, then allows you to modify & inject them again
