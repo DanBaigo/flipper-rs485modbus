@@ -31,7 +31,7 @@ void app_scene_sniffer_on_enter(void* context) {
         text_box_set_focus(app->textBox, TextBoxFocusStart);
         furi_string_cat_printf(app->text, "MODBUS APP\n");
         furi_string_cat_printf(app->text, "BY: ROBERTO ARELLANO\n");
-        furi_string_cat_printf(app->text, "FEATURE SET ENHANCED BY DANBAIGO\n");
+        furi_string_cat_printf(app->text, "FEATURE SET ENHANCED \nBY DANBAIGO\n");
         furi_string_cat_printf(app->text, "ELECTRONIC CATS\n");
         furi_string_cat_printf(
             app->text,
